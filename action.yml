@@ -1,0 +1,65 @@
+# Rendir GitHub Action
+#
+# Implementation note: this is a composite action invoking `docker run` rather
+# than a `runs: using: docker` action, because GitHub does not evaluate inputs
+# in the `runs.image` field — a parametrized image tag is only possible this
+# way. Requires a Linux runner with Docker (ubuntu-latest works).
+
+name: "Rendir"
+description: "Build a static site from a directory of Markdown files using Rendir"
+author: "Hahihula"
+
+branding:
+  icon: "book-open"
+  color: "orange"
+
+inputs:
+  input:
+    description: "Path to the content directory (relative to the repository root)"
+    required: true
+  output:
+    description: "Directory the generated site is written to"
+    required: false
+    default: "dist"
+  template:
+    description: "Template to use: blog, slideshow, or mdbook"
+    required: false
+    default: "blog"
+  version:
+    description: >-
+      Rendir version to use — any tag of the Docker image: a version
+      (e.g. "0.3.0"), a commit hash, or "latest". Pin a version for
+      reproducible builds.
+    required: false
+    default: "latest"
+  image:
+    description: "Docker image to run (without tag)"
+    required: false
+    default: "hahihula/rendir-alpine"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Build site with Rendir
+      shell: bash
+      # Inputs are passed via env (not inline interpolation) to avoid shell
+      # injection; --user keeps the output owned by the runner user so later
+      # steps (e.g. upload-pages-artifact) can handle it without surprises.
+      env:
+        RENDIR_IMAGE: ${{ inputs.image }}
+        RENDIR_VERSION: ${{ inputs.version }}
+        RENDIR_INPUT: ${{ inputs.input }}
+        RENDIR_OUTPUT: ${{ inputs.output }}
+        RENDIR_TEMPLATE: ${{ inputs.template }}
+      run: |
+        set -euo pipefail
+        echo "Using ${RENDIR_IMAGE}:${RENDIR_VERSION}"
+        docker run --rm \
+          --user "$(id -u):$(id -g)" \
+          --volume "${GITHUB_WORKSPACE}:/work" \
+          --workdir /work \
+          "${RENDIR_IMAGE}:${RENDIR_VERSION}" \
+          build \
+            --input "${RENDIR_INPUT}" \
+            --output "${RENDIR_OUTPUT}" \
+            --template "${RENDIR_TEMPLATE}"
