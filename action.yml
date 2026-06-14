@@ -1,17 +1,21 @@
 # Rendir GitHub Action
 #
+# Lives in its own repository (github.com/Hahihula/rendir-action) so the action
+# is fully decoupled from the rendir binary and Dockerfiles: the rendir version
+# is an input (default: latest), so new rendir releases require no change here.
+#
 # Implementation note: this is a composite action invoking `docker run` rather
 # than a `runs: using: docker` action, because GitHub does not evaluate inputs
 # in the `runs.image` field — a parametrized image tag is only possible this
 # way. Requires a Linux runner with Docker (ubuntu-latest works).
 
-name: "Rendir"
+name: "Rendir SSG"
 description: "Build a static site from a directory of Markdown files using Rendir"
 author: "Hahihula"
 
 branding:
   icon: "book-open"
-  color: "orange"
+  color: "yellow"
 
 inputs:
   input:

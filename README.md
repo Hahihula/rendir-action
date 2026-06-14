@@ -1,4 +1,4 @@
-# Rendir GitHub Action
+# Rendir SSG — GitHub Action
 
 Build a static site from a directory of Markdown files using [Rendir](https://gitlab.com/hahihula/rendir) (GitHub mirror: [Hahihula/rendir](https://github.com/Hahihula/rendir)).
 

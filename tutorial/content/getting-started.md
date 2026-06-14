@@ -1,11 +1,11 @@
 ---
-title: Deploying with the Rendir GitHub Action
+title: Deploying with Rendir SSG (GitHub Action)
 author: Hahihula
 date: 2024-01-01
 tags: [rendir, github-actions, static-site, markdown]
 ---
 
-# Deploying with the Rendir GitHub Action
+# Deploying with Rendir SSG (GitHub Action)
 
 The Rendir GitHub Action builds a static site from a directory of Markdown files and makes the output available for deployment — in roughly the time it takes to pull a small Docker image. No Rust toolchain, no npm install, no configuration ceremonies.
 
