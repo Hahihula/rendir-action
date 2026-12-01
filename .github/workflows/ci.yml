@@ -18,8 +18,12 @@ concurrency:
 
 jobs:
   test:
-    name: Build tutorial site (test action)
+    name: Build tutorial site (offline=${{ matrix.offline }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Both Vue paths: downloaded at build time, and embedded in rendir.
+        offline: ["false", "true"]
     steps:
       - uses: actions/checkout@v4
 
@@ -29,13 +33,17 @@ jobs:
           input: tutorial/content
           output: tutorial/dist
           template: blog
+          offline: ${{ matrix.offline }}
 
-      - name: Verify output exists
+      - name: Verify output
         run: |
           set -euo pipefail
-          if [ ! -f tutorial/dist/index.html ]; then
-            echo "::error::Build succeeded but tutorial/dist/index.html was not produced"
-            exit 1
+          for f in index.html getting-started.html feed.xml assets/rendir/vue.js; do
+            [ -f "tutorial/dist/$f" ] || { echo "::error::tutorial/dist/$f was not produced"; exit 1; }
+          done
+          # Launch-and-forget: the built site must not load anything from a CDN.
+          if grep -rl "unpkg.com" tutorial/dist --include='*.html'; then
+            echo "::error::built pages reference a CDN"; exit 1
           fi
           echo "Output files:"
           find tutorial/dist -type f | sort
@@ -44,7 +52,7 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         # Only upload when we're going to deploy (release event), but run the
         # test on every push and PR regardless.
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && matrix.offline == 'false'
         with:
           path: tutorial/dist
 

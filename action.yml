@@ -1,8 +1,10 @@
 # Rendir GitHub Action
 #
-# Lives in its own repository (github.com/Hahihula/rendir-action) so the action
-# is fully decoupled from the rendir binary and Dockerfiles: the rendir version
-# is an input (default: latest), so new rendir releases require no change here.
+# Runs the released rendir Docker image (hahihula/rendir). Action versions
+# follow rendir versions: `Hahihula/rendir-action@v0.2.0` runs rendir 0.2.0 by
+# default — the same scheme as the GitLab CI/CD component
+# (`gitlab.com/hahihula/rendir/build@v0.2.0`). The `version` input overrides
+# the rendir version independently of the action version.
 #
 # Implementation note: this is a composite action invoking `docker run` rather
 # than a `runs: using: docker` action, because GitHub does not evaluate inputs
@@ -19,27 +21,38 @@ branding:
 
 inputs:
   input:
-    description: "Path to the content directory (relative to the repository root)"
+    description: "Content directory (Markdown + optional rendir.toml), relative to the repository root"
     required: true
   output:
     description: "Directory the generated site is written to"
     required: false
     default: "dist"
   template:
-    description: "Template to use: blog, slideshow, or mdbook"
+    description: >-
+      Built-in template (blog, slideshow, mdbook) or the path of a theme
+      folder in the repository (e.g. themes/mine)
     required: false
     default: "blog"
   version:
     description: >-
-      Rendir version to use — any tag of the Docker image: a version
-      (e.g. "0.3.0"), a commit hash, or "latest". Pin a version for
-      reproducible builds.
+      Rendir version = Docker image tag (e.g. "0.2.0", "0.2", "latest").
+      Defaults to the rendir release this action version belongs to.
     required: false
-    default: "latest"
+    default: "0.2.0"
   image:
-    description: "Docker image to run (without tag)"
+    description: "Docker image to run, without tag (override for a mirror)"
     required: false
-    default: "hahihula/rendir-alpine"
+    default: "hahihula/rendir"
+  offline:
+    description: >-
+      "true" to ship the Vue build embedded in rendir instead of downloading
+      the newest matching one at build time
+    required: false
+    default: "false"
+  args:
+    description: "Extra arguments for `rendir build`, space-separated"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -55,15 +68,25 @@ runs:
         RENDIR_INPUT: ${{ inputs.input }}
         RENDIR_OUTPUT: ${{ inputs.output }}
         RENDIR_TEMPLATE: ${{ inputs.template }}
+        RENDIR_OFFLINE_INPUT: ${{ inputs.offline }}
+        RENDIR_ARGS: ${{ inputs.args }}
       run: |
         set -euo pipefail
-        echo "Using ${RENDIR_IMAGE}:${RENDIR_VERSION}"
+        image="${RENDIR_IMAGE}:${RENDIR_VERSION}"
+        echo "Using ${image}"
+        # Word-split `args` on purpose (it is a list of flags), but never glob.
+        set -f
+        # shellcheck disable=SC2206
+        extra=( ${RENDIR_ARGS} )
+        set +f
         docker run --rm \
           --user "$(id -u):$(id -g)" \
           --volume "${GITHUB_WORKSPACE}:/work" \
           --workdir /work \
-          "${RENDIR_IMAGE}:${RENDIR_VERSION}" \
+          --env RENDIR_OFFLINE="${RENDIR_OFFLINE_INPUT}" \
+          "${image}" \
           build \
             --input "${RENDIR_INPUT}" \
             --output "${RENDIR_OUTPUT}" \
-            --template "${RENDIR_TEMPLATE}"
+            --template "${RENDIR_TEMPLATE}" \
+            ${extra[@]+"${extra[@]}"}
